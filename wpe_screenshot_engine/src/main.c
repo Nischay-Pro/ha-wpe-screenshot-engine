@@ -25,6 +25,7 @@
 #include <wpe/wpe-platform.h>
 #include <webp/encode.h>
 
+#include "jpeg_dest.h"
 #include "pixel_convert.h"
 
 #define DEFAULT_IMAGE_WIDTH 1280u
@@ -2494,14 +2495,6 @@ typedef struct {
 } JpegErrorManager;
 
 typedef struct {
-    struct jpeg_destination_mgr base;
-    guint8 *buffer;
-    size_t capacity;
-    size_t output_length;
-    gboolean overflow;
-} JpegBoundedDestination;
-
-typedef struct {
     struct jpeg_compress_struct compressor;
     JpegErrorManager error;
     JpegBoundedDestination destination;
@@ -2516,52 +2509,6 @@ jpeg_error_exit(j_common_ptr compressor)
     longjmp(error->jump, 1);
 }
 
-static void
-jpeg_destination_init(j_compress_ptr compressor)
-{
-    JpegBoundedDestination *destination =
-        (JpegBoundedDestination *) compressor->dest;
-    destination->base.next_output_byte = destination->buffer;
-    destination->base.free_in_buffer = destination->capacity;
-}
-
-static boolean
-jpeg_destination_full(j_compress_ptr compressor)
-{
-    JpegBoundedDestination *destination =
-        (JpegBoundedDestination *) compressor->dest;
-    if (destination->capacity >= MAX_OUTPUT_IMAGE_BYTES) {
-        destination->overflow = TRUE;
-        ERREXIT(compressor, JERR_BUFFER_SIZE);
-        return FALSE;
-    }
-    /*
-     * libjpeg treats the whole buffer as full here, and free_in_buffer need
-     * not be current (libjpeg-turbo's Huffman encoder passes a stale value),
-     * so ignore next_output_byte/free_in_buffer.
-     */
-    size_t written = destination->capacity;
-    size_t capacity = MIN(destination->capacity * 2u,
-                          (size_t) MAX_OUTPUT_IMAGE_BYTES);
-    guint8 *buffer = g_try_realloc(destination->buffer, capacity);
-    if (!buffer)
-        ERREXIT(compressor, JERR_OUT_OF_MEMORY);
-    destination->buffer = buffer;
-    destination->capacity = capacity;
-    destination->base.next_output_byte = buffer + written;
-    destination->base.free_in_buffer = capacity - written;
-    return TRUE;
-}
-
-static void
-jpeg_destination_finish(j_compress_ptr compressor)
-{
-    JpegBoundedDestination *destination =
-        (JpegBoundedDestination *) compressor->dest;
-    destination->output_length = destination->capacity -
-                                 destination->base.free_in_buffer;
-}
-
 static GBytes *
 encode_jpeg(const guint8 *source, guint source_stride, guint width, guint height,
             gboolean *too_large)
@@ -2570,6 +2517,7 @@ encode_jpeg(const guint8 *source, guint source_stride, guint width, guint height
     if (!encoder)
         return NULL;
     encoder->destination.capacity = 64u * 1024u;
+    encoder->destination.limit = MAX_OUTPUT_IMAGE_BYTES;
     encoder->destination.buffer = g_try_malloc(encoder->destination.capacity);
     encoder->row = g_try_malloc((gsize) width * 3u);
     if (!encoder->destination.buffer || !encoder->row) {
@@ -2593,10 +2541,7 @@ encode_jpeg(const guint8 *source, guint source_stride, guint width, guint height
 
     jpeg_create_compress(&encoder->compressor);
     encoder->created = TRUE;
-    encoder->destination.base.init_destination = jpeg_destination_init;
-    encoder->destination.base.empty_output_buffer = jpeg_destination_full;
-    encoder->destination.base.term_destination = jpeg_destination_finish;
-    encoder->compressor.dest = &encoder->destination.base;
+    wpe_jpeg_destination_attach(&encoder->compressor, &encoder->destination);
     encoder->compressor.image_width = width;
     encoder->compressor.image_height = height;
     encoder->compressor.input_components = 3;
