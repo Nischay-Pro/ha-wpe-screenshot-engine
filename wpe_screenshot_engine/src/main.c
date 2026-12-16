@@ -2535,8 +2535,12 @@ jpeg_destination_full(j_compress_ptr compressor)
         ERREXIT(compressor, JERR_BUFFER_SIZE);
         return FALSE;
     }
-    size_t written = destination->capacity -
-                     destination->base.free_in_buffer;
+    /*
+     * libjpeg treats the whole buffer as full here, and free_in_buffer need
+     * not be current (libjpeg-turbo's Huffman encoder passes a stale value),
+     * so ignore next_output_byte/free_in_buffer.
+     */
+    size_t written = destination->capacity;
     size_t capacity = MIN(destination->capacity * 2u,
                           (size_t) MAX_OUTPUT_IMAGE_BYTES);
     guint8 *buffer = g_try_realloc(destination->buffer, capacity);
