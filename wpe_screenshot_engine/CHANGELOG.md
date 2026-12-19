@@ -2,6 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/compare/0.4.1...0.4.2) (2026-12-19)
+
+
+### Fixed
+
+* **ci:** skip current-commit release in upgrade fixture ([#26](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/issues/26)) ([a0ad002](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/commit/a0ad00231e4e6b6fa64223573a7b5ab8641fc0ff))
+
 ## [0.4.1](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/compare/0.4.0...0.4.1) (2026-12-19)
 
 
