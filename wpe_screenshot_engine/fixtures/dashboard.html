@@ -186,6 +186,22 @@
         header.style.width = "1280px";
         header.style.zIndex = "1000";
       }
+      if (location.pathname.endsWith("/fixed-overlay")) {
+        document.documentElement.style.minHeight = "1200px";
+        document.body.style.minHeight = "1200px";
+        const host = document.createElement("div");
+        const shadow = host.attachShadow({ mode: "open" });
+        const overlay = document.createElement("div");
+        overlay.style.position = "fixed";
+        overlay.style.top = "0";
+        overlay.style.left = "0";
+        overlay.style.width = "100%";
+        overlay.style.height = "100%";
+        overlay.style.pointerEvents = "none";
+        overlay.style.zIndex = "9999";
+        shadow.appendChild(overlay);
+        document.body.prepend(host);
+      }
       if (location.pathname.endsWith("/inner-scroll")) {
         document.documentElement.style.minHeight = "800px";
         document.body.style.minHeight = "800px";
