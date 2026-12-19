@@ -14,6 +14,8 @@ RUN apt-get update \
 
 WORKDIR /build
 COPY src/main.c /build/main.c
+COPY src/jpeg_dest.c /build/jpeg_dest.c
+COPY src/jpeg_dest.h /build/jpeg_dest.h
 COPY src/pixel_convert.c /build/pixel_convert.c
 COPY src/pixel_convert.h /build/pixel_convert.h
 COPY fixtures/dashboard.html /opt/wpe-engine/fixtures/dashboard.html
@@ -23,7 +25,7 @@ RUN gcc -std=c11 -O2 -pipe -fPIE -pie \
     -fstack-protector-strong -D_FORTIFY_SOURCE=2 \
     -Wall -Wextra -Wformat=2 -Werror \
     -Wl,-z,relro,-z,now \
-    -o /build/wpe-screenshot-engine /build/main.c /build/pixel_convert.c \
+    -o /build/wpe-screenshot-engine /build/main.c /build/jpeg_dest.c /build/pixel_convert.c \
     $(pkg-config --cflags --libs wpe-webkit-2.0 wpe-platform-headless-2.0 libsoup-3.0 libpng16 gio-unix-2.0) \
     -ljpeg -lwebp
 

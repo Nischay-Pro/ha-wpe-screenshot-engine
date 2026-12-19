@@ -6,12 +6,16 @@ RUN apt-get update \
       gcc \
       pkg-config \
       libglib2.0-dev \
+      libjpeg62-turbo-dev \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
 COPY src/pixel_convert.c /build/pixel_convert.c
 COPY src/pixel_convert.h /build/pixel_convert.h
+COPY src/jpeg_dest.c /build/jpeg_dest.c
+COPY src/jpeg_dest.h /build/jpeg_dest.h
 COPY tests/test_pixel_convert.c /build/test_pixel_convert.c
+COPY tests/test_jpeg_dest.c /build/test_jpeg_dest.c
 
 # Run converter edge tests with architecture SIMD and the scalar fallback.
 # hadolint ignore=SC2046
@@ -41,3 +45,17 @@ RUN gcc -std=c11 -O2 -Wall -Wextra -Wformat=2 -Werror \
        $(pkg-config --cflags --libs glib-2.0) \
     && ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
        /build/test-pixel-convert-sanitized-scalar
+
+# Compare the bounded JPEG destination byte for byte with jpeg_mem_dest().
+# hadolint ignore=SC2046
+RUN gcc -std=c11 -O2 -Wall -Wextra -Wformat=2 -Werror \
+    -o /build/test-jpeg-dest /build/jpeg_dest.c /build/test_jpeg_dest.c \
+    $(pkg-config --cflags --libs glib-2.0) -ljpeg \
+    && /build/test-jpeg-dest \
+    && gcc -std=c11 -O2 -Wall -Wextra -Wformat=2 -Werror \
+       -fsanitize=address,undefined -fno-omit-frame-pointer \
+       -o /build/test-jpeg-dest-sanitized \
+       /build/jpeg_dest.c /build/test_jpeg_dest.c \
+       $(pkg-config --cflags --libs glib-2.0) -ljpeg \
+    && ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+       /build/test-jpeg-dest-sanitized
