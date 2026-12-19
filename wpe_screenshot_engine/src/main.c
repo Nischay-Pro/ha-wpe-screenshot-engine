@@ -1102,6 +1102,15 @@ on_decide_policy(WebKitWebView *view, WebKitPolicyDecision *decision,
          * cross-origin frames prevents a dashboard from embedding unrelated
          * content in the captured image. */
         if (uri && !is_same_origin_uri(app, uri)) {
+            GError *origin_error = NULL;
+            gchar *blocked_origin = origin_from_uri(uri, FALSE, &origin_error);
+            g_clear_error(&origin_error);
+            g_warning(
+                "Blocked navigation outside configured origin: request_id=%llu route=/%s origin=%s",
+                (unsigned long long) app->active->id,
+                app->active->path,
+                blocked_origin ? blocked_origin : "invalid-or-opaque");
+            g_free(blocked_origin);
             webkit_policy_decision_ignore(decision);
             app->dashboard_loaded = FALSE;
             app->dashboard_last_capture_at_us = 0;
@@ -1165,6 +1174,17 @@ create_view(App *app)
     }
     wpe_view_resized(wpe_view, DEFAULT_IMAGE_WIDTH, DEFAULT_IMAGE_HEIGHT);
     wpe_view_set_visible(wpe_view, TRUE);
+
+    WebKitSettings *settings = webkit_web_view_get_settings(view);
+    if (settings) {
+        /* A screenshot renderer does not need media playback, WebAudio, or
+         * media capture; keeping them disabled avoids unnecessary GStreamer
+         * initialization in minimal headless containers. */
+        webkit_settings_set_enable_media(settings, FALSE);
+        webkit_settings_set_enable_webaudio(settings, FALSE);
+        webkit_settings_set_enable_media_stream(settings, FALSE);
+        webkit_settings_set_enable_mediasource(settings, FALSE);
+    }
 
     g_signal_connect(view, "load-changed", G_CALLBACK(on_load_changed), app);
     g_signal_connect(view, "notify::uri", G_CALLBACK(on_uri_changed), app);
@@ -1543,6 +1563,8 @@ start_snapshot(RenderRequest *request, WebKitSnapshotRegion region)
 {
     if (!current_request(request))
         return FALSE;
+    g_message("Snapshot starting: request_id=%llu route=/%s region=%d",
+              (unsigned long long) request->id, request->path, (int) region);
     webkit_web_view_get_snapshot(request->app->view, region,
                                  WEBKIT_SNAPSHOT_OPTIONS_NONE,
                                  request->cancellable, on_snapshot_ready,
@@ -3151,14 +3173,31 @@ on_permission_request(WebKitWebView *view, WebKitPermissionRequest *permission,
     return TRUE;
 }
 
+static const gchar *
+web_process_termination_reason_name(WebKitWebProcessTerminationReason reason)
+{
+    switch (reason) {
+    case WEBKIT_WEB_PROCESS_CRASHED:
+        return "crashed";
+    case WEBKIT_WEB_PROCESS_EXCEEDED_MEMORY_LIMIT:
+        return "exceeded-memory-limit";
+    case WEBKIT_WEB_PROCESS_TERMINATED_BY_API:
+        return "terminated-by-api";
+    default:
+        return "unknown";
+    }
+}
+
 static void
 on_web_process_terminated(WebKitWebView *view, WebKitWebProcessTerminationReason reason,
                           gpointer user_data)
 {
-    (void) reason;
     App *app = user_data;
     if (view != app->view)
         return;
+    g_warning("WPE renderer process terminated: reason=%s (%d) request_id=%llu",
+              web_process_termination_reason_name(reason), (int) reason,
+              app->active ? (unsigned long long) app->active->id : 0ULL);
     if (app->active)
         request_finish(app->active, 503, "WPE renderer process terminated.\n", NULL, TRUE);
     else
