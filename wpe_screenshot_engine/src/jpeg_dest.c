@@ -27,10 +27,15 @@ jpeg_destination_full(j_compress_ptr compressor)
      * so ignore next_output_byte/free_in_buffer.
      */
     size_t written = destination->capacity;
-    size_t capacity = MIN(destination->capacity * 2u, destination->limit);
+    size_t capacity =
+        destination->capacity > destination->limit - destination->capacity
+            ? destination->limit
+            : destination->capacity * 2u;
     guint8 *buffer = g_try_realloc(destination->buffer, capacity);
-    if (!buffer)
+    if (!buffer) {
         ERREXIT(compressor, JERR_OUT_OF_MEMORY);
+        return FALSE;
+    }
     destination->buffer = buffer;
     destination->capacity = capacity;
     destination->base.next_output_byte = buffer + written;
