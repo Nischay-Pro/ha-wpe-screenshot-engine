@@ -96,17 +96,37 @@ jobs:
           persist-credentials: false
 
       - name: Prepare previous release app fixture
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          previous_version="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name')"
-          if [[ ! "${previous_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Latest GitHub release tag is not a numeric app version: ${previous_version}"
+          current_sha="$(git rev-parse HEAD)"
+          previous_version=""
+          while IFS= read -r candidate; do
+            if [[ ! "${candidate}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              continue
+            fi
+
+            git fetch --depth=1 origin \
+              "refs/tags/${candidate}:refs/tags/${candidate}"
+            candidate_sha="$(git rev-parse "refs/tags/${candidate}^{commit}")"
+            if [[ "${candidate_sha}" == "${current_sha}" ]]; then
+              echo "Skipping release ${candidate} because it points to the current commit (${current_sha})."
+              continue
+            fi
+
+            previous_version="${candidate}"
+            break
+          done < <(
+            gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+              --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name'
+          )
+
+          if [[ -z "${previous_version}" ]]; then
+            echo "::error::Could not find a previous published numeric release tag."
             exit 1
           fi
 
-          git fetch --depth=1 origin \
-            "refs/tags/${previous_version}:refs/tags/${previous_version}"
           baseline_dir="${GITHUB_WORKSPACE}/tests/.upgrade-baseline"
           mkdir -p "${baseline_dir}"
           git archive "${previous_version}" wpe_screenshot_engine \
