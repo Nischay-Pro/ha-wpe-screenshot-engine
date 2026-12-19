@@ -1567,7 +1567,9 @@ capture_timer(gpointer user_data)
         gchar *script = g_strdup_printf(
             "(()=>{const visit=root=>{for(const element of root.querySelectorAll('*')){"
             "const position=getComputedStyle(element).position;"
-            "if(position==='fixed'||position==='sticky')"
+            "if(position==='fixed')"
+            "element.style.setProperty('position','absolute','important');"
+            "else if(position==='sticky')"
             "element.style.setProperty('position','static','important');"
             "if(element.shadowRoot)visit(element.shadowRoot);}};visit(document);"
             "const scrollRoot=document.scrollingElement||document.documentElement;"
