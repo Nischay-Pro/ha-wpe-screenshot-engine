@@ -887,7 +887,23 @@ class _ServiceTests(unittest.TestCase):
         self.assertEqual(
             pixel(pixels, width, 5, 805),
             (18, 52, 86, 255),
-            "fixed headers should appear in document flow once, not repeat per tile",
+            "fixed headers should stay out of flow once, not repeat per tile",
+        )
+
+        status, _, body = request(
+            "/lovelace/fixed-overlay?viewport=64xauto&zoom=1.0&wait=0&format=png"
+        )
+        self.assertEqual(status, 200, body.decode("utf-8", "replace"))
+        width, height, pixels = decode_rgba_png(body)
+        self.assertEqual(
+            (width, height),
+            (64, 1200),
+            "full-viewport fixed shadow-DOM overlays must not add flow height",
+        )
+        self.assertEqual(
+            pixel(pixels, width, 5, 5),
+            (36, 63, 96, 255),
+            "header should stay at top instead of being pushed down by fixed overlay",
         )
 
         status, _, body = request(
