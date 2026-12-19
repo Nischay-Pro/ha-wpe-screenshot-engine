@@ -2,6 +2,16 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/compare/0.4.0...0.4.1) (2026-12-19)
+
+
+### Fixed
+
+* disable WebKit media and log renderer termination diagnostics ([#23](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/issues/23)) ([21a65c1](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/commit/21a65c18d241b26826a24d6eef792974b6b4154e))
+* keep position: fixed elements out of flow in auto-height captures ([#22](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/issues/22)) ([115195c](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/commit/115195cee2a77f0689212982fbe129c30cb70fe0))
+* stop corrupting JPEG captures larger than 64 KiB ([#21](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/issues/21)) ([e24fdb3](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/commit/e24fdb37b9960704d208a851267f3553b4d8295b))
+* **tests:** require TLS 1.2 minimum on private CA fixture server ([#25](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/issues/25)) ([29e3f3a](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/commit/29e3f3a71f5ce9f18c786ac1aa6b8c95c91c74f1))
+
 ## [0.4.0](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/compare/0.3.0...0.4.0) (2026-10-28)
 
 
