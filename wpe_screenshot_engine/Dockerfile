@@ -47,6 +47,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
       ca-certificates \
       fonts-dejavu-core \
+      fonts-noto-color-emoji \
       jq \
       libgles2 \
       libpng16-16t64 \
