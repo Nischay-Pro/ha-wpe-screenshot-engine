@@ -2,6 +2,18 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/compare/0.4.1...0.5.0) (2026-12-20)
+
+
+### Added
+
+* add fonts-noto-color-emoji for emoji rendering ([#29](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/issues/29)) ([5da50f6](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/commit/5da50f6ad58283e1ef2570eafe26c9604a4b60c5))
+
+
+### Fixed
+
+* **ci:** skip current-commit release in upgrade fixture ([#26](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/issues/26)) ([a0ad002](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/commit/a0ad00231e4e6b6fa64223573a7b5ab8641fc0ff))
+
 ## [0.4.1](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/compare/0.4.0...0.4.1) (2026-12-19)
 
 
