@@ -2,6 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/compare/0.5.0...0.5.1) (2026-12-27)
+
+
+### Fixed
+
+* avoid CAP_CHOWN when creating temp token file ([#31](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/issues/31)) ([d639b86](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/commit/d639b86318fbc48c5298610aeed2d7ef37837465))
+
 ## [0.5.0](https://github.com/Nischay-Pro/ha-wpe-screenshot-engine/compare/0.4.1...0.5.0) (2026-12-20)
 
 
