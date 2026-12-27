@@ -10,7 +10,6 @@ APP_UID=10001
 APP_GID=10001
 OPTIONS_TOKEN=
 TOKEN_SOURCE=
-TOKEN_TEMP=0
 HA_CA_CERT_FILE="${HA_CA_CERT_FILE:-}"
 OPTIONS_FILE=/data/options.json
 
@@ -115,29 +114,40 @@ export ALLOWED_HOSTS="${ALLOWED_HOSTS:-}"
 export WPE_PLATFORM=headless
 
 if [ "${WPE_FIXTURE_MODE:-0}" != "1" ]; then
+    create_app_token_file() {
+        # Create the temp file as APP_UID so no CAP_CHOWN is needed and the
+        # renderer can unlink it after reading.
+        # shellcheck disable=SC2016
+        /usr/bin/setpriv \
+            --reuid="$APP_UID" \
+            --regid="$APP_GID" \
+            --clear-groups \
+            --no-new-privs \
+            -- \
+            /bin/sh -eu -c 'umask 077; token_file=$(mktemp /tmp/wpe-ha-token.XXXXXX); trap '\''rm -f "$token_file"'\'' EXIT; head -c 8193 > "$token_file"; chmod 0400 "$token_file"; trap - EXIT; printf "%s\n" "$token_file"'
+    }
+
     if [ -n "$OPTIONS_TOKEN" ]; then
-        umask 077
-        HA_TOKEN_FILE="$(mktemp /tmp/wpe-ha-token.XXXXXX)"
-        printf '%s' "$OPTIONS_TOKEN" > "$HA_TOKEN_FILE"
-        TOKEN_TEMP=1
+        HA_TOKEN_FILE="$(printf '%s' "$OPTIONS_TOKEN" | create_app_token_file)"
     else
-        if [ ! -r "$TOKEN_SOURCE" ]; then
+        if [ ! -e "$TOKEN_SOURCE" ] && [ ! -L "$TOKEN_SOURCE" ]; then
             echo "startup error: no Home Assistant access token is available; configure the app token or mount a readable HA_TOKEN_FILE" >&2
+            exit 78
+        fi
+        if [ -L "$TOKEN_SOURCE" ] && [ ! -e "$TOKEN_SOURCE" ]; then
+            echo "startup error: HA_TOKEN_FILE symlink target does not exist" >&2
+            exit 78
+        fi
+        if [ ! -r "$TOKEN_SOURCE" ]; then
+            echo "startup error: HA_TOKEN_FILE exists but is not readable by the startup user; check file ownership and mode (with cap_drop: ALL, keep the directory at 0700 and set the file to 0644, or make it root-owned 0600)" >&2
             exit 78
         fi
         if [ ! -f "$TOKEN_SOURCE" ] || [ -L "$TOKEN_SOURCE" ]; then
             HA_TOKEN_FILE="$TOKEN_SOURCE"
         else
-            umask 077
-            HA_TOKEN_FILE="$(mktemp /tmp/wpe-ha-token.XXXXXX)"
             # Bound the copy; the renderer reports an oversized token safely.
-            head -c 8193 "$TOKEN_SOURCE" > "$HA_TOKEN_FILE"
-            TOKEN_TEMP=1
+            HA_TOKEN_FILE="$(create_app_token_file < "$TOKEN_SOURCE")"
         fi
-    fi
-    if [ "$TOKEN_TEMP" -eq 1 ]; then
-        chmod 0400 "$HA_TOKEN_FILE"
-        chown "$APP_UID:$APP_GID" "$HA_TOKEN_FILE"
     fi
     unset OPTIONS_TOKEN TOKEN_SOURCE
 else

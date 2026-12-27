@@ -1932,8 +1932,6 @@ class _ServiceTests(unittest.TestCase):
             "SETUID",
             "--cap-add",
             "SETGID",
-            "--cap-add",
-            "CHOWN",
             "--security-opt",
             "no-new-privileges:true",
             "--pids-limit",
@@ -2062,8 +2060,6 @@ class _ServiceTests(unittest.TestCase):
                 "SETUID",
                 "--cap-add",
                 "SETGID",
-                "--cap-add",
-                "CHOWN",
                 "--security-opt",
                 "no-new-privileges:true",
                 IMAGE,
@@ -2114,8 +2110,6 @@ class _ServiceTests(unittest.TestCase):
             "SETUID",
             "--cap-add",
             "SETGID",
-            "--cap-add",
-            "CHOWN",
             "--security-opt",
             "no-new-privileges:true",
             "--pids-limit",
@@ -2289,8 +2283,6 @@ class _ServiceTests(unittest.TestCase):
                 "SETUID",
                 "--cap-add",
                 "SETGID",
-                "--cap-add",
-                "CHOWN",
                 "--security-opt",
                 "no-new-privileges:true",
                 "--pids-limit",
@@ -2376,6 +2368,69 @@ class _ServiceTests(unittest.TestCase):
                         result.returncode, 78, result.stdout + result.stderr
                     )
                     self.assertIn("configuration error", result.stderr)
+
+    def test_startup_distinguishes_missing_dangling_and_unreadable_token_files(
+        self,
+    ) -> None:
+        base_args = [
+            "run",
+            "--rm",
+            "--tmpfs",
+            "/tmp:rw,nosuid,size=16m",
+            "--cap-drop",
+            "ALL",
+            "--cap-add",
+            "SETUID",
+            "--cap-add",
+            "SETGID",
+            "--security-opt",
+            "no-new-privileges:true",
+            "--env",
+            "HA_URL=http://127.0.0.1:1",
+        ]
+        with tempfile.TemporaryDirectory(prefix="wpe-token-errors-") as secret_dir:
+            os.chmod(secret_dir, 0o755)
+            unreadable_path = os.path.join(secret_dir, "unreadable")
+            with open(unreadable_path, "w", encoding="utf-8") as token_file:
+                token_file.write("fixture-token\n")
+            os.chmod(unreadable_path, 0o000)
+            dangling_path = os.path.join(secret_dir, "dangling")
+            os.symlink("does-not-exist", dangling_path)
+            try:
+                cases = (
+                    (
+                        "missing",
+                        "/run/secrets/missing",
+                        "no Home Assistant access token is available",
+                    ),
+                    (
+                        "dangling",
+                        "/run/secrets/dangling",
+                        "symlink target does not exist",
+                    ),
+                    (
+                        "unreadable",
+                        "/run/secrets/unreadable",
+                        "exists but is not readable",
+                    ),
+                )
+                for label, container_path, expected in cases:
+                    with self.subTest(case=label):
+                        result = docker(
+                            *base_args,
+                            "--mount",
+                            f"type=bind,src={secret_dir},dst=/run/secrets,readonly",
+                            "--env",
+                            f"HA_TOKEN_FILE={container_path}",
+                            IMAGE,
+                            check=False,
+                        )
+                        self.assertEqual(
+                            result.returncode, 78, result.stdout + result.stderr
+                        )
+                        self.assertIn(expected, result.stderr)
+            finally:
+                os.chmod(unreadable_path, 0o600)
 
     def test_fifo_token_path_fails_without_blocking(self) -> None:
         result = subprocess.run(
@@ -2899,8 +2954,6 @@ class _ServiceTests(unittest.TestCase):
                     "SETUID",
                     "--cap-add",
                     "SETGID",
-                    "--cap-add",
-                    "CHOWN",
                     "--security-opt",
                     "no-new-privileges:true",
                     "--pids-limit",

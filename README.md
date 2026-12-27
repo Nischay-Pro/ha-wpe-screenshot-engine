@@ -83,14 +83,21 @@ Use this path for a Docker deployment. It runs only the screenshot engine; it do
    ```
 
 2. Edit `.env` and set `HA_URL` to the Home Assistant URL reachable from the container. Use a Home Assistant service name only if it is on a shared Docker network; otherwise use a reachable host address.
-3. Create `secrets/ha_token` and paste the token created above into it. Compose mounts this file as a Docker secret; the token is not put in the container environment. A symlink is supported if it resolves to a readable regular file. `.env` and `secrets/` are gitignored.
+3. Create `secrets/ha_token` and paste the token created above into it. Compose mounts this file as a Docker secret; the token is not put in the container environment. Because `docker-compose.yml` uses `cap_drop: ALL` (including `CAP_DAC_OVERRIDE`), a non-root-owned `0600` token file is unreadable inside the container. Keep the directory restricted and make the file readable (or make it owned by `root:root` with mode `0600`):
+
+   ```sh
+   chmod 700 secrets
+   chmod 644 secrets/ha_token
+   ```
+
+   Docker resolves a host symlink when mounting it via Compose `secrets:`, so its target must satisfy the same readability rules. `.env` and `secrets/` are gitignored.
 4. Start the sidecar:
 
    ```sh
    docker compose -f docker-compose.yml up -d
    ```
 
-The Home Assistant App and Compose have the same screenshot options and defaults. The app stores the token in its masked field and sets the host port in **Info → Network**; Compose uses `secrets/ha_token` and `WPE_HOST_PORT`. The sidecar listens on port `8080` inside Docker and publishes host port `19433` by default. `.env.example` describes the available options; change `WPE_HOST_PORT` if `19433` is already in use. Set `ALLOWED_HOSTS` in `.env` to restrict client source IPs, for example `192.168.1.25,192.168.1.0/24`.
+The Home Assistant App and Compose have the same screenshot options and defaults. The app stores the token in its masked field and sets the host port in **Info → Network**; Compose uses `secrets/ha_token` and `WPE_HOST_PORT`. The sidecar listens on port `8080` inside Docker and publishes host port `19433` by default. `.env.example` describes the available options; change `WPE_HOST_PORT` if `19433` is already in use. Set `ALLOWED_HOSTS` in `.env` to restrict client source IPs, for example `192.168.1.25,192.168.1.0/24`. Behind Docker port publishing, the engine sees the Docker bridge/NAT gateway IP instead of `127.0.0.1` or the original client IP; use direct client IP allowlisting only when MCP and the engine share a Docker network, or allow the peer gateway address/subnet seen in the engine logs.
 
 For HTTPS with a private CA, put the certificate in `./ssl/` on the Docker host, set `HA_CA_CERT_FILE=/ssl/<certificate-name>` in `.env`, and uncomment the `/ssl` volume in `docker-compose.yml`.
 
@@ -199,7 +206,7 @@ Home Assistant Apps restrict nested Linux namespaces, which prevents WebKit's Bu
 ## Troubleshooting
 
 - **Engine reports no token:** for the Home Assistant App, set the access token in its **Configuration** tab. For Compose, check that `secrets/ha_token` exists and contains the token.
-- **Compose token file is rejected:** the token path must resolve to a readable regular file. Symlink targets that are missing, unreadable, or not regular files are rejected.
+- **Compose token file is rejected:** the token path must resolve to a readable regular file. With `cap_drop: ALL`, a non-root-owned `0600` file is unreadable by the startup user; run `chmod 700 secrets && chmod 644 secrets/ha_token` (or make it `root`-owned `0600`). Symlink targets that are missing, unreadable, or not regular files are rejected.
 - **Login page or authorization error:** the engine retries one sign-in redirect automatically. If capture still fails, check `HA_URL` or the app's Home Assistant URL and confirm the token's user can open the requested dashboard.
 - **Dashboard never becomes ready:** confirm the dashboard route is valid. If readiness text is set, it is checked only on the configured readiness route.
 - **MCP cannot connect:** check the configured engine URL and confirm MCP can reach that host and port. Use service DNS only on a shared Docker network; otherwise use the published host port.
